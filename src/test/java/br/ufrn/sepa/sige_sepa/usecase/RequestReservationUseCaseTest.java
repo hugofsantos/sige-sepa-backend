@@ -2,6 +2,8 @@ package br.ufrn.sepa.sige_sepa.usecase;
 
 import br.ufrn.sepa.sige_sepa.domain.Requester;
 import br.ufrn.sepa.sige_sepa.domain.RequesterAffiliation;
+import br.ufrn.sepa.sige_sepa.domain.Account;
+import br.ufrn.sepa.sige_sepa.domain.Role;
 import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import br.ufrn.sepa.sige_sepa.domain.Room;
@@ -102,7 +104,10 @@ class RequestReservationUseCaseTest {
     }
 
     private void stubExistingRequesterAndRoom() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.ESTAGIARIO_4_ANO);
+        Requester requester = Requester.create(
+                "Solicitante",
+                RequesterAffiliation.ESTAGIARIO_4_ANO,
+                Account.create("requester@example.com", "password-hash", Role.REQUESTER));
         requester.markAsPending();
         Room room = Room.create("Sala 1", RoomCategory.ATENDIMENTO);
         when(requesterRepository.findById(REQUESTER_ID)).thenReturn(Optional.of(requester));

@@ -1,6 +1,5 @@
 package br.ufrn.sepa.sige_sepa.controller.dto;
 
-import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.usecase.CheckRoomAvailabilityUseCase.RoomAvailability;
 
 import java.time.LocalTime;

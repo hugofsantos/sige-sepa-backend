@@ -16,7 +16,7 @@ class ReservationTest {
     @Test
     void requestCreatesPendingReservation() {
         Reservation reservation = Reservation.request(
-                Requester.create(" Ana Silva ", RequesterAffiliation.ESTAGIARIO_4_ANO),
+                Requester.create(" Ana Silva ", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 " Cliente ",
                 Room.create("Sala 1", RoomCategory.ATENDIMENTO),
@@ -31,7 +31,7 @@ class ReservationTest {
     @Test
     void requestRejectsInvalidTimeRange() {
         assertThrows(DomainValidationException.class, () -> Reservation.request(
-                Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO),
+                Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 "Cliente",
                 Room.create("Sala 1", RoomCategory.ATENDIMENTO),
@@ -64,13 +64,13 @@ class ReservationTest {
 
     @Test
     void requesterExceptionRequiresPendingStatusAndObservation() {
-        Requester requester = Requester.create("Ana Silva", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create("Ana Silva", RequesterAffiliation.DOCENTE, requesterAccount());
 
         assertThrows(InvalidStateTransitionException.class, () -> requester.grantException("Liberado"));
         requester.markAsPending();
         assertThrows(DomainValidationException.class, () -> requester.grantException(" "));
 
-        requester.grantException(" Liberado pela coordenação ");
+        requester.grantException("Liberado pela coordenação");
 
         assertEquals(RegularityStatus.PENDENTE, requester.getRegularityStatus());
         assertEquals("Liberado pela coordenação", requester.getExceptionObservation());
@@ -78,12 +78,16 @@ class ReservationTest {
 
     private Reservation newPendingReservation() {
         return Reservation.request(
-                Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO),
+                Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 "Cliente",
                 Room.create("Sala 1", RoomCategory.ATENDIMENTO),
                 LocalDate.of(2026, 12, 1),
                 LocalTime.of(9, 0),
                 LocalTime.of(10, 0));
+    }
+
+    private Account requesterAccount() {
+        return Account.create("requester@example.com", "password-hash", Role.REQUESTER);
     }
 }

@@ -1,0 +1,85 @@
+# SIGE — SEPA/UFRN
+
+MVP de API REST para solicitar e gerenciar reservas de salas do Serviço de Psicologia Aplicada (SEPA) da UFRN. O fluxo de uma `Reservation` começa em `PENDING` e pode ser aprovada (`APPROVED`), recusada (`REJECTED`) ou cancelada (`CANCELED`) conforme as transições permitidas.
+
+## Escopo e regras implementadas
+
+- Solicitações sem `endTime` recebem duração padrão de 50 minutos; quando informado, o horário final deve ser posterior ao inicial.
+- Solicitantes com regularidade `PENDENTE` podem solicitar reservas. Para aprovar, o solicitante deve estar `REGULAR` ou ter uma exceção liberada com observação.
+- Na solicitação e na aprovação, conflitos são verificados por sala, data e sobreposição de intervalo somente contra reservas `APPROVED`. Solicitações pendentes podem coexistir; reservas canceladas ou recusadas não ocupam horário.
+- Reservas podem ser canceladas enquanto `PENDING` ou `APPROVED`. `REJECTED` e `CANCELED` são estados finais.
+- `Reservation` usa `@Version` para optimistic locking; uma atualização concorrente retorna `409 Conflict`.
+
+O escopo HTTP atual cobre solicitações, decisões da recepção, cancelamento, consulta de reservas e disponibilidade. Ainda não há endpoints HTTP de cadastro/consulta de solicitantes ou salas.
+
+## Stack e arquitetura
+
+- Java 21 e Spring Boot 4.2.0.
+- PostgreSQL 17 (`postgres:17-alpine` no Compose), Spring Data JPA e Flyway.
+- Docker Compose para execução local; Testcontainers 2.0.5 com PostgreSQL para testes de integração.
+- Maven Wrapper (`./mvnw`).
+
+A aplicação segue arquitetura em camadas: `domain` contém entidades ricas e regras de estado; `repository` acessa os dados; `usecase` implementa operações de negócio; `controller` mapeia HTTP e `controller.dto` contém os DTOs; `exception` padroniza os erros. Os UseCases coordenam persistência e transações sem uma camada genérica de Services.
+
+## Executar localmente
+
+Copie o exemplo de variáveis e suba a aplicação e o banco:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+O Compose sobe os serviços `postgres` e `app`. Por padrão, a API fica em `http://localhost:8080` e o PostgreSQL em `localhost:5432`. O banco usa o volume persistente `postgres_data`; a aplicação aguarda o healthcheck do PostgreSQL antes de iniciar. Para parar os serviços, use `docker compose down`.
+
+Também é possível iniciar somente o banco em Docker e executar a aplicação pelo Maven:
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+./mvnw spring-boot:run
+```
+
+O Spring importa o `.env`, aplica a migration Flyway e valida o schema com Hibernate (`ddl-auto: validate`).
+
+Variáveis presentes em `.env.example`:
+
+| Variável | Finalidade | Exemplo |
+|---|---|---|
+| `DB_HOST` | Host do PostgreSQL | `localhost` |
+| `DB_PORT` | Porta publicada do PostgreSQL | `5432` |
+| `DB_NAME` | Nome do banco | `sige_sepa` |
+| `DB_USER` | Usuário do banco | `sige_sepa` |
+| `DB_PASSWORD` | Senha local de desenvolvimento | Definida no arquivo de exemplo; altere fora do ambiente local |
+| `APP_PORT` | Porta publicada da API | `8080` |
+
+No serviço `app` do Compose, `DB_HOST` é definido como `postgres` e `DB_PORT` como a porta interna `5432`.
+
+## Testes
+
+Testes unitários de entidades, UseCases e handler:
+
+```bash
+./mvnw -Dtest='RequesterTest,RoomTest,ReservationTest,*UseCaseTest,GlobalExceptionHandlerTest' test
+```
+
+Testes de integração REST com PostgreSQL real e migrations Flyway:
+
+```bash
+./mvnw -Dtest=ReservationFlowIntegrationTest test
+```
+
+Os testes de integração usam Testcontainers e requerem Docker ativo. Para executar toda a suíte, incluindo o teste de contexto da aplicação, deixe o PostgreSQL disponível conforme o `.env` e execute `./mvnw test`.
+
+## Endpoints disponíveis
+
+| Método | Rota | Propósito | Principais status |
+|---|---|---|---|
+| `GET` | `/api/reservations` | Lista reservas; filtros opcionais `date`, `roomId` e `status`. | `200`, `400` |
+| `POST` | `/api/reservations` | Solicita uma reserva. Corpo inclui `requesterId`, `affiliation`, `attendedPerson`, `roomId`, `date`, `startTime` e `endTime` opcional. | `201`, `400`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/approve` | Aprova solicitação pendente, após validar regularidade e conflito. | `200`, `400`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/reject` | Recusa solicitação pendente; corpo opcional `{ "reason": "..." }`. | `200`, `400`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/cancel` | Cancela reserva pendente ou aprovada; corpo opcional `{ "reason": "..." }`. | `200`, `400`, `404`, `409` |
+| `GET` | `/api/rooms/{roomId}/availability` | Consulta disponibilidade com `date` e `startTime` obrigatórios e `endTime` opcional; retorna conflitos aprovados. | `200`, `400`, `404` |
+
+Datas usam o formato `YYYY-MM-DD`; horários nos parâmetros de disponibilidade usam `HH:mm`. Erros de validação retornam `400`, recursos inexistentes `404` e conflitos de reserva, transição inválida ou atualização concorrente `409`.

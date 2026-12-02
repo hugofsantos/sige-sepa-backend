@@ -2,6 +2,8 @@ package br.ufrn.sepa.sige_sepa.usecase;
 
 import br.ufrn.sepa.sige_sepa.domain.Requester;
 import br.ufrn.sepa.sige_sepa.domain.RequesterAffiliation;
+import br.ufrn.sepa.sige_sepa.domain.Account;
+import br.ufrn.sepa.sige_sepa.domain.Role;
 import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import br.ufrn.sepa.sige_sepa.domain.Room;
@@ -100,7 +102,10 @@ class CancelReservationUseCaseTest {
     }
 
     private Reservation newPendingReservation() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create(
+                "Solicitante",
+                RequesterAffiliation.DOCENTE,
+                Account.create("requester@example.com", "password-hash", Role.REQUESTER));
         Room room = Room.create("Sala 1", RoomCategory.ATENDIMENTO);
         return Reservation.request(
                 requester,

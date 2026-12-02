@@ -1,8 +1,10 @@
 package br.ufrn.sepa.sige_sepa.usecase;
 
 import br.ufrn.sepa.sige_sepa.domain.RegularityStatus;
+import br.ufrn.sepa.sige_sepa.domain.Account;
 import br.ufrn.sepa.sige_sepa.domain.Requester;
 import br.ufrn.sepa.sige_sepa.domain.RequesterAffiliation;
+import br.ufrn.sepa.sige_sepa.domain.Role;
 import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import br.ufrn.sepa.sige_sepa.domain.Room;
@@ -54,7 +56,7 @@ class ApproveReservationUseCaseTest {
 
     @Test
     void approvesRegularRequesterAndChecksOtherApprovedReservations() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE, requesterAccount());
         stubReservation(requester);
         when(reservationRepository.existsByRoom_IdAndDateAndStatusAndStartTimeLessThanAndEndTimeGreaterThanAndIdNot(
                 ROOM_ID, DATE, ReservationStatus.APPROVED, END, START, RESERVATION_ID)).thenReturn(false);
@@ -68,7 +70,7 @@ class ApproveReservationUseCaseTest {
 
     @Test
     void permitsPendingRequesterWithValidExceptionObservation() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE, requesterAccount());
         requester.markAsPending();
         requester.grantException("Liberado pela coordenação");
         stubReservation(requester);
@@ -84,7 +86,7 @@ class ApproveReservationUseCaseTest {
 
     @Test
     void blocksPendingRequesterWithoutException() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE, requesterAccount());
         requester.markAsPending();
         when(reservationRepository.findById(RESERVATION_ID)).thenReturn(Optional.of(reservation));
         when(reservation.getRequester()).thenReturn(requester);
@@ -100,7 +102,7 @@ class ApproveReservationUseCaseTest {
 
     @Test
     void rejectsConflictAgainstAnotherApprovedReservation() {
-        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE);
+        Requester requester = Requester.create("Solicitante", RequesterAffiliation.DOCENTE, requesterAccount());
         stubReservation(requester);
         when(reservationRepository.existsByRoom_IdAndDateAndStatusAndStartTimeLessThanAndEndTimeGreaterThanAndIdNot(
                 ROOM_ID, DATE, ReservationStatus.APPROVED, END, START, RESERVATION_ID)).thenReturn(true);
@@ -127,5 +129,9 @@ class ApproveReservationUseCaseTest {
         when(reservation.getStartTime()).thenReturn(START);
         when(reservation.getEndTime()).thenReturn(END);
         when(reservation.getId()).thenReturn(RESERVATION_ID);
+    }
+
+    private Account requesterAccount() {
+        return Account.create("requester@example.com", "password-hash", Role.REQUESTER);
     }
 }
