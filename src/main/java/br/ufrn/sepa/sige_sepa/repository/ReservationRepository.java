@@ -29,6 +29,22 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             @Param("status") ReservationStatus status);
 
     @EntityGraph(attributePaths = {"requester", "room"})
+    @Query("""
+            select reservation
+            from Reservation reservation
+            where reservation.requester.id = :requesterId
+              and (:date is null or reservation.date = :date)
+              and (:roomId is null or reservation.room.id = :roomId)
+              and (:status is null or reservation.status = :status)
+            order by reservation.date, reservation.startTime
+            """)
+    List<Reservation> findAllFilteredForRequester(
+            @Param("requesterId") UUID requesterId,
+            @Param("date") LocalDate date,
+            @Param("roomId") UUID roomId,
+            @Param("status") ReservationStatus status);
+
+    @EntityGraph(attributePaths = {"requester", "room"})
     List<Reservation> findAllByRoom_IdAndDateAndStatusAndStartTimeLessThanAndEndTimeGreaterThanOrderByStartTime(
             UUID roomId, LocalDate date, ReservationStatus status,
             LocalTime requestedEndTime, LocalTime requestedStartTime);

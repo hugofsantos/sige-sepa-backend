@@ -1,6 +1,5 @@
 package br.ufrn.sepa.sige_sepa.controller.dto;
 
-import br.ufrn.sepa.sige_sepa.domain.RequesterAffiliation;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -11,8 +10,6 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 public record RequestReservationRequest(
-        @NotNull UUID requesterId,
-        @NotNull RequesterAffiliation affiliation,
         @NotBlank @Size(max = 150) String attendedPerson,
         @NotNull UUID roomId,
         @NotNull LocalDate date,

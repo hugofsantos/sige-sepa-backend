@@ -19,28 +19,33 @@ public record ReservationResponse(
         LocalTime endTime,
         ReservationStatus status,
         String statusReason,
+        String exceptionObservation,
         Long version
 ) {
 
-    public static ReservationResponse from(Reservation reservation, UUID requesterId, UUID roomId) {
+    public static ReservationResponse fromForRequester(Reservation reservation) {
+        return from(reservation, false);
+    }
+
+    public static ReservationResponse fromForReceptionist(Reservation reservation) {
+        return from(reservation, true);
+    }
+
+    private static ReservationResponse from(Reservation reservation, boolean includeExceptionObservation) {
         return new ReservationResponse(
                 reservation.getId(),
-                requesterId,
+                reservation.getRequester().getId(),
                 reservation.getAffiliation(),
                 reservation.getAttendedPerson(),
-                roomId,
+                reservation.getRoom().getId(),
                 reservation.getDate(),
                 reservation.getStartTime(),
                 reservation.getEndTime(),
                 reservation.getStatus(),
                 reservation.getStatusReason(),
+                includeExceptionObservation
+                        ? reservation.getRequester().getExceptionObservation()
+                        : null,
                 reservation.getVersion());
-    }
-
-    public static ReservationResponse from(Reservation reservation) {
-        return from(
-                reservation,
-                reservation.getRequester().getId(),
-                reservation.getRoom().getId());
     }
 }

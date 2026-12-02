@@ -23,4 +23,10 @@ public class ListReservationsUseCase {
     public List<Reservation> execute(LocalDate date, UUID roomId, ReservationStatus status) {
         return reservationRepository.findAllFiltered(date, roomId, status);
     }
+
+    @Transactional(readOnly = true)
+    public List<Reservation> executeForRequester(
+            UUID requesterId, LocalDate date, UUID roomId, ReservationStatus status) {
+        return reservationRepository.findAllFilteredForRequester(requesterId, date, roomId, status);
+    }
 }

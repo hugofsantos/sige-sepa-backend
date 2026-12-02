@@ -8,11 +8,23 @@ import java.util.UUID;
 public record ReservationStatusResponse(
         UUID id,
         ReservationStatus status,
-        String statusReason
+        String statusReason,
+        String exceptionObservation
 ) {
 
-    public static ReservationStatusResponse from(Reservation reservation) {
+    public static ReservationStatusResponse fromForRequester(Reservation reservation) {
         return new ReservationStatusResponse(
-                reservation.getId(), reservation.getStatus(), reservation.getStatusReason());
+                reservation.getId(),
+                reservation.getStatus(),
+                reservation.getStatusReason(),
+                null);
+    }
+
+    public static ReservationStatusResponse fromForReceptionist(Reservation reservation) {
+        return new ReservationStatusResponse(
+                reservation.getId(),
+                reservation.getStatus(),
+                reservation.getStatusReason(),
+                reservation.getRequester().getExceptionObservation());
     }
 }

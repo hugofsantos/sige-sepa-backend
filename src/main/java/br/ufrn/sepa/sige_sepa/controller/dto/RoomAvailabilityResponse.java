@@ -9,12 +9,12 @@ public record RoomAvailabilityResponse(
         boolean available,
         LocalTime startTime,
         LocalTime endTime,
-        List<ReservationResponse> conflicts
+        List<AvailabilityConflictResponse> conflicts
 ) {
 
     public static RoomAvailabilityResponse from(RoomAvailability availability) {
-        List<ReservationResponse> conflicts = availability.conflicts().stream()
-                .map(ReservationResponse::from)
+        List<AvailabilityConflictResponse> conflicts = availability.conflicts().stream()
+                .map(AvailabilityConflictResponse::from)
                 .toList();
         return new RoomAvailabilityResponse(
                 availability.isAvailable(),

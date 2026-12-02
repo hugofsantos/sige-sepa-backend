@@ -9,6 +9,7 @@ import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import br.ufrn.sepa.sige_sepa.domain.Room;
 import br.ufrn.sepa.sige_sepa.domain.RoomCategory;
+import br.ufrn.sepa.sige_sepa.domain.Role;
 import br.ufrn.sepa.sige_sepa.repository.RequesterRepository;
 import br.ufrn.sepa.sige_sepa.repository.AccountRepository;
 import br.ufrn.sepa.sige_sepa.repository.ReservationRepository;
@@ -36,6 +37,10 @@ import java.time.LocalTime;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -86,7 +91,10 @@ class ReservationFlowIntegrationTest {
 
     private Requester regularRequester;
     private Requester pendingRequester;
+    private Requester otherRequester;
     private Room room;
+    private Account receptionistAccount;
+    private Account registrarAccount;
 
     @BeforeEach
     void setUp() {
@@ -98,6 +106,12 @@ class ReservationFlowIntegrationTest {
                 "Solicitante Pendente", RequesterAffiliation.ESTAGIARIO_4_ANO, "pending@example.com");
         pendingRequester.markAsPending();
         pendingRequester = requesterRepository.save(pendingRequester);
+        otherRequester = createRequester(
+                "Outro Solicitante", RequesterAffiliation.EXTENSIONISTA, "other@example.com");
+        receptionistAccount = accountRepository.save(
+                Account.create("receptionist@example.com", "password-hash", Role.RECEPTIONIST));
+        registrarAccount = accountRepository.save(
+                Account.create("registrar@example.com", "password-hash", Role.REGISTRAR));
         room = roomRepository.save(Room.create("Sala 1", RoomCategory.ATENDIMENTO));
     }
 
@@ -108,19 +122,22 @@ class ReservationFlowIntegrationTest {
 
     @Test
     void requestUsesDefaultDurationAndPersistsInitialStatusAndVersion() throws Exception {
-        mockMvc.perform(post("/api/reservations")
+        mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(regularRequester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(regularRequester, START, null)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.startTime").value("09:00:00"))
                 .andExpect(jsonPath("$.endTime").value("09:50:00"))
-                .andExpect(jsonPath("$.version").value(0));
+                .andExpect(jsonPath("$.version").value(0))
+                .andExpect(jsonPath("$.exceptionObservation").value(nullValue()));
     }
 
     @Test
     void requestUsesExplicitEndTime() throws Exception {
-        mockMvc.perform(post("/api/reservations")
+        mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(regularRequester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(regularRequester, START, END)))
                 .andExpect(status().isCreated())
@@ -131,7 +148,8 @@ class ReservationFlowIntegrationTest {
 
     @Test
     void pendingRequesterCanCreatePendingReservation() throws Exception {
-        mockMvc.perform(post("/api/reservations")
+        mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(pendingRequester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(pendingRequester, START, END)))
                 .andExpect(status().isCreated())
@@ -139,16 +157,35 @@ class ReservationFlowIntegrationTest {
     }
 
     @Test
+    void requestUsesRequesterFromJwtInsteadOfRequesterIdInBody() throws Exception {
+        String forgedBody = requestJson(regularRequester, START, END)
+                .replaceFirst("\\{", "{\"requesterId\":\"" + otherRequester.getId() + "\",");
+
+        MvcResult result = mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(regularRequester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(forgedBody))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        org.assertj.core.api.Assertions.assertThat(objectMapper.readTree(
+                        result.getResponse().getContentAsString()).get("requesterId").asText())
+                .isEqualTo(regularRequester.getId().toString());
+    }
+
+    @Test
     void requestAllowsPendingReservationsButRejectsConflictWithApprovedReservation() throws Exception {
         UUID firstId = request(regularRequester, START, END);
-        mockMvc.perform(post("/api/reservations")
+        mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(regularRequester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(regularRequester, START, END)))
                 .andExpect(status().isCreated());
 
         approve(firstId).andExpect(status().isOk());
 
-        mockMvc.perform(post("/api/reservations")
+        mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(regularRequester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(regularRequester, START, END)))
                 .andExpect(status().isConflict());
@@ -195,6 +232,7 @@ class ReservationFlowIntegrationTest {
         UUID reservationId = request(regularRequester, START, END);
 
         mockMvc.perform(post("/api/reservations/{id}/reject", reservationId)
+                        .header("Authorization", receptionistAuthorization())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"Sala indisponível\"}"))
                 .andExpect(status().isOk())
@@ -241,7 +279,8 @@ class ReservationFlowIntegrationTest {
     @Test
     void cannotCancelRejectedReservation() throws Exception {
         UUID reservationId = request(regularRequester, START, END);
-        mockMvc.perform(post("/api/reservations/{id}/reject", reservationId))
+        mockMvc.perform(post("/api/reservations/{id}/reject", reservationId)
+                        .header("Authorization", receptionistAuthorization()))
                 .andExpect(status().isOk());
 
         cancel(reservationId).andExpect(status().isConflict());
@@ -261,10 +300,102 @@ class ReservationFlowIntegrationTest {
                 .andExpect(jsonPath("$.message").value(containsString("tente novamente")));
     }
 
+    @Test
+    void requesterAndReceptionistEndpointsRejectWrongRoles() throws Exception {
+        mockMvc.perform(get("/api/reservations")
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/reservations/my")
+                        .header("Authorization", receptionistAuthorization()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/reservations/{id}/approve", UUID.randomUUID())
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/rooms/{roomId}/availability", room.getId())
+                        .header("Authorization", "Bearer "
+                                + jwtTokenProvider.issueToken(registrarAccount, null))
+                        .param("date", DATE.toString())
+                        .param("startTime", "09:00"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void requesterMyReservationsOnlyIncludesItsOwnReservations() throws Exception {
+        UUID ownReservationId = request(regularRequester, START, END);
+        request(otherRequester, START, END);
+
+        mockMvc.perform(get("/api/reservations/my")
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id", equalTo(ownReservationId.toString())))
+                .andExpect(jsonPath("$[0].requesterId", equalTo(regularRequester.getId().toString())));
+    }
+
+    @Test
+    void requesterCannotCancelAnotherRequestersReservationButReceptionistCan() throws Exception {
+        UUID reservationId = request(otherRequester, START, END);
+
+        mockMvc.perform(post("/api/reservations/{id}/cancel", reservationId)
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        org.assertj.core.api.Assertions.assertThat(findReservation(reservationId).getStatus())
+                .isEqualTo(ReservationStatus.PENDING);
+
+        cancelAsReceptionist(reservationId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELED"));
+    }
+
+    @Test
+    void exceptionObservationIsVisibleToReceptionistButHiddenFromRequester() throws Exception {
+        regularRequester.markAsPending();
+        regularRequester.grantException("Liberado para teste interno");
+        regularRequester = requesterRepository.save(regularRequester);
+        request(regularRequester, START, END);
+
+        mockMvc.perform(get("/api/reservations/my")
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].exceptionObservation").value(nullValue()));
+
+        mockMvc.perform(get("/api/reservations")
+                        .header("Authorization", receptionistAuthorization()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].exceptionObservation")
+                        .value("Liberado para teste interno"));
+    }
+
+    @Test
+    void availabilityRequiresAllowedRoleAndReturnsOnlyConflictTimeRanges() throws Exception {
+        UUID reservationId = request(regularRequester, START, END);
+        approve(reservationId).andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/rooms/{roomId}/availability", room.getId())
+                        .header("Authorization", requesterAuthorization(otherRequester))
+                        .param("date", DATE.toString())
+                        .param("startTime", "09:00")
+                        .param("endTime", "10:00"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.conflicts", hasSize(1)))
+                .andExpect(jsonPath("$.conflicts[0].startTime").value("09:00:00"))
+                .andExpect(jsonPath("$.conflicts[0].requesterId").doesNotExist())
+                .andExpect(jsonPath("$.conflicts[0].attendedPerson").doesNotExist())
+                .andExpect(jsonPath("$.conflicts[0].exceptionObservation").doesNotExist());
+
+        mockMvc.perform(get("/api/rooms/{roomId}/availability", room.getId())
+                        .header("Authorization", receptionistAuthorization())
+                        .param("date", DATE.toString())
+                        .param("startTime", "09:00"))
+                .andExpect(status().isOk());
+    }
+
     private String requestJson(Requester requester, LocalTime startTime, LocalTime endTime) throws Exception {
         return objectMapper.writeValueAsString(new RequestReservationRequest(
-                requester.getId(),
-                requester.getAffiliation(),
                 "Pessoa atendida",
                 room.getId(),
                 DATE,
@@ -273,7 +404,8 @@ class ReservationFlowIntegrationTest {
     }
 
     private UUID request(Requester requester, LocalTime startTime, LocalTime endTime) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/reservations")
+        MvcResult result = mockMvc.perform(post("/api/reservations/request")
+                        .header("Authorization", requesterAuthorization(requester))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestJson(requester, startTime, endTime)))
                 .andExpect(status().isCreated())
@@ -283,11 +415,27 @@ class ReservationFlowIntegrationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions approve(UUID reservationId) throws Exception {
-        return mockMvc.perform(post("/api/reservations/{id}/approve", reservationId));
+        return mockMvc.perform(post("/api/reservations/{id}/approve", reservationId)
+                .header("Authorization", receptionistAuthorization()));
     }
 
     private org.springframework.test.web.servlet.ResultActions cancel(UUID reservationId) throws Exception {
-        return mockMvc.perform(post("/api/reservations/{id}/cancel", reservationId));
+        return mockMvc.perform(post("/api/reservations/{id}/cancel", reservationId)
+                .header("Authorization", requesterAuthorization(regularRequester)));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions cancelAsReceptionist(UUID reservationId)
+            throws Exception {
+        return mockMvc.perform(post("/api/reservations/{id}/cancel", reservationId)
+                .header("Authorization", receptionistAuthorization()));
+    }
+
+    private String requesterAuthorization(Requester requester) {
+        return "Bearer " + jwtTokenProvider.issueToken(requester.getAccount(), requester.getId());
+    }
+
+    private String receptionistAuthorization() {
+        return "Bearer " + jwtTokenProvider.issueToken(receptionistAccount, null);
     }
 
     private Reservation findReservation(UUID reservationId) {

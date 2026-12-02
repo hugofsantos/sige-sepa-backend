@@ -9,8 +9,10 @@ MVP de API REST para solicitar e gerenciar reservas de salas do Serviço de Psic
 - Na solicitação e na aprovação, conflitos são verificados por sala, data e sobreposição de intervalo somente contra reservas `APPROVED`. Solicitações pendentes podem coexistir; reservas canceladas ou recusadas não ocupam horário.
 - Reservas podem ser canceladas enquanto `PENDING` ou `APPROVED`. `REJECTED` e `CANCELED` são estados finais.
 - `Reservation` usa `@Version` para optimistic locking; uma atualização concorrente retorna `409 Conflict`.
+- A autenticação usa JWT stateless; solicitações e consultas próprias derivam o solicitante do token. A recepção tem acesso às consultas gerais e decisões.
+- `exceptionObservation` é retornada somente nas respostas destinadas à recepção; disponibilidade informa apenas os intervalos conflitantes.
 
-O escopo HTTP atual cobre solicitações, decisões da recepção, cancelamento, consulta de reservas e disponibilidade. Ainda não há endpoints HTTP de cadastro/consulta de solicitantes ou salas.
+O escopo HTTP atual inclui autenticação, solicitações, decisões da recepção, cancelamento, consulta de reservas e disponibilidade. Ainda não há endpoints HTTP de consulta de solicitantes ou salas.
 
 ## Stack e arquitetura
 
@@ -52,6 +54,8 @@ Variáveis presentes em `.env.example`:
 | `DB_USER` | Usuário do banco | `sige_sepa` |
 | `DB_PASSWORD` | Senha local de desenvolvimento | Definida no arquivo de exemplo; altere fora do ambiente local |
 | `APP_PORT` | Porta publicada da API | `8080` |
+| `JWT_SECRET` | Segredo local de assinatura dos tokens | Exemplo de desenvolvimento; substitua em ambientes reais |
+| `JWT_EXPIRATION_SECONDS` | Validade do token em segundos | `3600` |
 
 No serviço `app` do Compose, `DB_HOST` é definido como `postgres` e `DB_PORT` como a porta interna `5432`.
 
@@ -66,7 +70,7 @@ Testes unitários de entidades, UseCases e handler:
 Testes de integração REST com PostgreSQL real e migrations Flyway:
 
 ```bash
-./mvnw -Dtest=ReservationFlowIntegrationTest test
+./mvnw -Dtest='AuthFlowIntegrationTest,ReservationFlowIntegrationTest' test
 ```
 
 Os testes de integração usam Testcontainers e requerem Docker ativo. Para executar toda a suíte, incluindo o teste de contexto da aplicação, deixe o PostgreSQL disponível conforme o `.env` e execute `./mvnw test`.
@@ -75,11 +79,14 @@ Os testes de integração usam Testcontainers e requerem Docker ativo. Para exec
 
 | Método | Rota | Propósito | Principais status |
 |---|---|---|---|
-| `GET` | `/api/reservations` | Lista reservas; filtros opcionais `date`, `roomId` e `status`. | `200`, `400` |
-| `POST` | `/api/reservations` | Solicita uma reserva. Corpo inclui `requesterId`, `affiliation`, `attendedPerson`, `roomId`, `date`, `startTime` e `endTime` opcional. | `201`, `400`, `404`, `409` |
-| `POST` | `/api/reservations/{id}/approve` | Aprova solicitação pendente, após validar regularidade e conflito. | `200`, `400`, `404`, `409` |
-| `POST` | `/api/reservations/{id}/reject` | Recusa solicitação pendente; corpo opcional `{ "reason": "..." }`. | `200`, `400`, `404`, `409` |
-| `POST` | `/api/reservations/{id}/cancel` | Cancela reserva pendente ou aprovada; corpo opcional `{ "reason": "..." }`. | `200`, `400`, `404`, `409` |
-| `GET` | `/api/rooms/{roomId}/availability` | Consulta disponibilidade com `date` e `startTime` obrigatórios e `endTime` opcional; retorna conflitos aprovados. | `200`, `400`, `404` |
+| `POST` | `/api/auth/register` | Autocadastra um solicitante. | `201`, `400`, `409` |
+| `POST` | `/api/auth/login` | Autentica e retorna JWT. | `200`, `400`, `401` |
+| `GET` | `/api/reservations` | Lista reservas com filtros opcionais `date`, `roomId` e `status`; exclusivo da recepção. | `200`, `400`, `401`, `403` |
+| `GET` | `/api/reservations/my` | Lista reservas do solicitante autenticado; filtros opcionais `date`, `roomId` e `status`. | `200`, `400`, `401`, `403` |
+| `POST` | `/api/reservations/request` | Solicita reserva; o solicitante vem do JWT. Corpo: `attendedPerson`, `roomId`, `date`, `startTime` e `endTime` opcional. | `201`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/approve` | Aprova solicitação pendente; exclusivo da recepção. | `200`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/reject` | Recusa solicitação pendente; exclusivo da recepção, com motivo opcional. | `200`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/api/reservations/{id}/cancel` | Cancela reserva; recepção pode cancelar qualquer reserva e solicitante somente a própria. | `200`, `400`, `401`, `403`, `404`, `409` |
+| `GET` | `/api/rooms/{roomId}/availability` | Consulta disponibilidade com `date`, `startTime` e `endTime` opcional; acessível a solicitante e recepção, sem detalhes de terceiros. | `200`, `400`, `401`, `403`, `404` |
 
-Datas usam o formato `YYYY-MM-DD`; horários nos parâmetros de disponibilidade usam `HH:mm`. Erros de validação retornam `400`, recursos inexistentes `404` e conflitos de reserva, transição inválida ou atualização concorrente `409`.
+As rotas protegidas exigem `Authorization: Bearer <JWT>`. Datas usam `YYYY-MM-DD`; horários nos parâmetros de disponibilidade usam `HH:mm`. Erros de validação retornam `400`, credenciais inválidas `401`, acesso negado `403`, recursos inexistentes `404` e conflitos de reserva, transição inválida ou atualização concorrente `409`.

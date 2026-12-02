@@ -39,6 +39,12 @@ public class GlobalExceptionHandler {
         return errorResponse(HttpStatus.NOT_FOUND, exception.getMessage(), request);
     }
 
+    @ExceptionHandler(ForbiddenOperationException.class)
+    public ResponseEntity<ApiErrorResponse> handleForbiddenOperation(
+            ForbiddenOperationException exception, HttpServletRequest request) {
+        return errorResponse(HttpStatus.FORBIDDEN, exception.getMessage(), request);
+    }
+
     @ExceptionHandler(ReservationConflictException.class)
     public ResponseEntity<ApiErrorResponse> handleReservationConflict(
             ReservationConflictException exception, HttpServletRequest request) {

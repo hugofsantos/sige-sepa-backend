@@ -49,7 +49,7 @@ public class RequestReservationUseCase {
 
         Reservation reservation = Reservation.request(
                 requester,
-                command.affiliation(),
+                requester.getAffiliation(),
                 command.attendedPerson(),
                 room,
                 command.date(),

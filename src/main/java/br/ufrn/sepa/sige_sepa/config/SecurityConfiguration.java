@@ -5,11 +5,17 @@ import com.nimbusds.jose.proc.SecurityContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -31,10 +37,20 @@ public class SecurityConfiguration {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/auth/**").permitAll()
-                        // TODO: protect reservations and rooms when role-based authorization is implemented.
-                        .requestMatchers("/api/reservations/**", "/api/rooms/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/reservations/request").hasRole("REQUESTER")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/my").hasRole("REQUESTER")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations").hasRole("RECEPTIONIST")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/reservations/*/approve",
+                                "/api/reservations/*/reject").hasRole("RECEPTIONIST")
+                        .requestMatchers(HttpMethod.POST, "/api/reservations/*/cancel")
+                        .hasAnyRole("REQUESTER", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.GET, "/api/rooms/*/availability")
+                        .hasAnyRole("REQUESTER", "RECEPTIONIST")
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(jwt -> { }))
+                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(
+                        jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();
     }
 
@@ -54,6 +70,16 @@ public class SecurityConfiguration {
         return NimbusJwtDecoder.withSecretKey(secretKey(secret))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+    }
+
+    private Converter<Jwt, ? extends AbstractAuthenticationToken> jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesConverter.setAuthoritiesClaimName("role");
+        authoritiesConverter.setAuthorityPrefix("ROLE_");
+
+        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
+        authenticationConverter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+        return authenticationConverter;
     }
 
     private SecretKey secretKey(String secret) {

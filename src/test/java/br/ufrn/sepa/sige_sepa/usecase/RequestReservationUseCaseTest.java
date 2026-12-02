@@ -122,7 +122,6 @@ class RequestReservationUseCaseTest {
     private RequestReservationCommand command(LocalTime endTime) {
         return new RequestReservationCommand(
                 REQUESTER_ID,
-                RequesterAffiliation.ESTAGIARIO_4_ANO,
                 "Pessoa atendida",
                 ROOM_ID,
                 DATE,
