@@ -10,16 +10,22 @@ import br.ufrn.sepa.sige_sepa.usecase.ApproveReservationUseCase;
 import br.ufrn.sepa.sige_sepa.usecase.CancelReservationUseCase;
 import br.ufrn.sepa.sige_sepa.usecase.RequestReservationUseCase;
 import br.ufrn.sepa.sige_sepa.usecase.RejectReservationUseCase;
+import br.ufrn.sepa.sige_sepa.usecase.ListReservationsUseCase;
 import br.ufrn.sepa.sige_sepa.usecase.command.RequestReservationCommand;
+import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -30,15 +36,29 @@ public class ReservationController {
     private final ApproveReservationUseCase approveReservationUseCase;
     private final RejectReservationUseCase rejectReservationUseCase;
     private final CancelReservationUseCase cancelReservationUseCase;
+    private final ListReservationsUseCase listReservationsUseCase;
 
     public ReservationController(RequestReservationUseCase requestReservationUseCase,
                                  ApproveReservationUseCase approveReservationUseCase,
                                  RejectReservationUseCase rejectReservationUseCase,
-                                 CancelReservationUseCase cancelReservationUseCase) {
+                                 CancelReservationUseCase cancelReservationUseCase,
+                                 ListReservationsUseCase listReservationsUseCase) {
         this.requestReservationUseCase = requestReservationUseCase;
         this.approveReservationUseCase = approveReservationUseCase;
         this.rejectReservationUseCase = rejectReservationUseCase;
         this.cancelReservationUseCase = cancelReservationUseCase;
+        this.listReservationsUseCase = listReservationsUseCase;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<ReservationResponse>> listReservations(
+            @RequestParam(required = false) LocalDate date,
+            @RequestParam(required = false) UUID roomId,
+            @RequestParam(required = false) ReservationStatus status) {
+        List<ReservationResponse> reservations = listReservationsUseCase.execute(date, roomId, status).stream()
+                .map(ReservationResponse::from)
+                .toList();
+        return ResponseEntity.ok(reservations);
     }
 
     @PostMapping

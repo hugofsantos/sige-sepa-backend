@@ -17,7 +17,9 @@ public record ReservationResponse(
         LocalDate date,
         LocalTime startTime,
         LocalTime endTime,
-        ReservationStatus status
+        ReservationStatus status,
+        String statusReason,
+        Long version
 ) {
 
     public static ReservationResponse from(Reservation reservation, UUID requesterId, UUID roomId) {
@@ -30,6 +32,15 @@ public record ReservationResponse(
                 reservation.getDate(),
                 reservation.getStartTime(),
                 reservation.getEndTime(),
-                reservation.getStatus());
+                reservation.getStatus(),
+                reservation.getStatusReason(),
+                reservation.getVersion());
+    }
+
+    public static ReservationResponse from(Reservation reservation) {
+        return from(
+                reservation,
+                reservation.getRequester().getId(),
+                reservation.getRoom().getId());
     }
 }
