@@ -48,7 +48,7 @@ class CheckRoomAvailabilityUseCaseTest {
     void setUp() {
         useCase = new CheckRoomAvailabilityUseCase(roomRepository, reservationRepository);
         when(roomRepository.findById(ROOM_ID))
-                .thenReturn(Optional.of(Room.create("Sala 1", RoomCategory.ATENDIMENTO)));
+                .thenReturn(Optional.of(Room.create("Sala 1", RoomCategory.ADULTA)));
     }
 
     @Test

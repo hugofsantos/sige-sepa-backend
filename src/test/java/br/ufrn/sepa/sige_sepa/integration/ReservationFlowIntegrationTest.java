@@ -111,7 +111,7 @@ class ReservationFlowIntegrationTest {
                 Account.create("receptionist@example.com", "password-hash", Role.RECEPTIONIST));
         registrarAccount = accountRepository.save(
                 Account.create("registrar@example.com", "password-hash", Role.REGISTRAR));
-        room = roomRepository.save(Room.create("Sala 1", RoomCategory.ATENDIMENTO));
+        room = roomRepository.save(Room.create("Sala 1", RoomCategory.ADULTA));
     }
 
     private Requester createRequester(String name, RequesterAffiliation affiliation, String email) {
@@ -498,6 +498,68 @@ class ReservationFlowIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void receptionistCanCreateRoomsInAllNewCategories() throws Exception {
+        createRoom("Sala Infantil", "INFANTIL")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("INFANTIL"));
+        createRoom("Sala Adulta", "ADULTA")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("ADULTA"));
+        createRoom("Sala Coletiva", "COLETIVA")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("COLETIVA"));
+    }
+
+    @Test
+    void roomCreationRejectsInvalidFields() throws Exception {
+        createRoom("", "ADULTA").andExpect(status().isBadRequest());
+        createRoom("Sala sem categoria", null).andExpect(status().isBadRequest());
+        createRoom("x".repeat(101), "INFANTIL").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void roomNamesAreUniqueIgnoringCaseAndSurroundingSpaces() throws Exception {
+        createRoom("Sala Infantil", "INFANTIL").andExpect(status().isCreated());
+
+        createRoom("  sala infantil  ", "ADULTA")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Já existe uma sala cadastrada com esse nome."));
+    }
+
+    @Test
+    void onlyReceptionistCanCreateRooms() throws Exception {
+        createRoomAs(requesterAuthorization(regularRequester), "Sala de solicitante", "INFANTIL")
+                .andExpect(status().isForbidden());
+        createRoomAs(accountAuthorization(registrarAccount), "Sala de registrador", "ADULTA")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void roomListIsSortedAndAvailableToEveryAuthenticatedRole() throws Exception {
+        createRoom("Zeta", "COLETIVA").andExpect(status().isCreated());
+        createRoom("Alfa", "INFANTIL").andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/rooms")
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].name").value("Alfa"))
+                .andExpect(jsonPath("$[1].name").value("Sala 1"))
+                .andExpect(jsonPath("$[2].name").value("Zeta"));
+
+        mockMvc.perform(get("/api/rooms")
+                        .header("Authorization", receptionistAuthorization()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/rooms")
+                        .header("Authorization", accountAuthorization(registrarAccount)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/rooms"))
+                .andExpect(status().isUnauthorized());
+    }
+
     private String requestJson(Requester requester, LocalTime startTime, LocalTime endTime) throws Exception {
         return objectMapper.writeValueAsString(new RequestReservationRequest(
                 "Pessoa atendida",
@@ -532,6 +594,25 @@ class ReservationFlowIntegrationTest {
             throws Exception {
         return mockMvc.perform(post("/api/reservations/{id}/cancel", reservationId)
                 .header("Authorization", receptionistAuthorization()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions createRoom(String name, String category)
+            throws Exception {
+        String categoryJson = category == null ? "null" : "\"" + category + "\"";
+        String body = "{\"name\":\"" + name + "\",\"category\":" + categoryJson + "}";
+        return mockMvc.perform(post("/api/rooms")
+                .header("Authorization", receptionistAuthorization())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions createRoomAs(
+            String authorization, String name, String category) throws Exception {
+        String body = "{\"name\":\"" + name + "\",\"category\":\"" + category + "\"}";
+        return mockMvc.perform(post("/api/rooms")
+                .header("Authorization", authorization)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private String requesterAuthorization(Requester requester) {

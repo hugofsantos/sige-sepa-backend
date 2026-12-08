@@ -109,7 +109,7 @@ class RequestReservationUseCaseTest {
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 Account.create("requester@example.com", "password-hash", Role.REQUESTER));
         requester.markAsPending();
-        Room room = Room.create("Sala 1", RoomCategory.ATENDIMENTO);
+        Room room = Room.create("Sala 1", RoomCategory.ADULTA);
         when(requesterRepository.findById(REQUESTER_ID)).thenReturn(Optional.of(requester));
         when(roomRepository.findById(ROOM_ID)).thenReturn(Optional.of(room));
     }

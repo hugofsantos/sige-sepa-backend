@@ -11,6 +11,8 @@ MVP de API REST para solicitar e gerenciar reservas de salas do Serviço de Psic
 - `Reservation` usa `@Version` para optimistic locking; uma atualização concorrente retorna `409 Conflict`.
 - A autenticação usa JWT stateless; solicitações e consultas próprias derivam o solicitante do token. A recepção tem acesso às consultas gerais e decisões.
 - `exceptionObservation` é retornada somente nas respostas destinadas à recepção; disponibilidade informa apenas os intervalos conflitantes.
+- Salas usam as categorias `INFANTIL`, `ADULTA` ou `COLETIVA`; a recepção pode cadastrar e qualquer usuário autenticado pode listar.
+- O nome da sala é único sem diferenciar maiúsculas/minúsculas e ignorando espaços no início/fim.
 
 O escopo HTTP atual inclui autenticação, solicitações, decisões da recepção, cancelamento, consulta de reservas e disponibilidade. Ainda não há endpoints HTTP de consulta de solicitantes ou salas.
 
@@ -88,6 +90,8 @@ Os testes de integração usam Testcontainers e requerem Docker ativo. Para exec
 | `POST` | `/api/reservations/{id}/reject` | Recusa solicitação pendente; exclusivo da recepção, com motivo opcional. | `200`, `400`, `401`, `403`, `404`, `409` |
 | `POST` | `/api/reservations/{id}/cancel` | Cancela reserva; recepção pode cancelar qualquer reserva e solicitante somente a própria. | `200`, `400`, `401`, `403`, `404`, `409` |
 | `GET` | `/api/rooms/{roomId}/availability` | Consulta disponibilidade com `date`, `startTime` e `endTime` opcional; acessível a solicitante e recepção, sem detalhes de terceiros. | `200`, `400`, `401`, `403`, `404` |
+| `POST` | `/api/rooms` | Cria sala com `name` e `category` (`INFANTIL`, `ADULTA` ou `COLETIVA`); exclusivo de `RECEPTIONIST`. | `201`, `400`, `401`, `403` |
+| `GET` | `/api/rooms` | Lista salas ordenadas por nome; acessível a qualquer usuário autenticado. | `200`, `401` |
 | `POST` | `/api/requesters/{id}/regularity/regular` | Marca solicitante como regular; exclusivo de `REGISTRAR`. | `200`, `401`, `403`, `404` |
 | `POST` | `/api/requesters/{id}/regularity/pending` | Marca solicitante como pendente; exclusivo de `REGISTRAR`. | `200`, `401`, `403`, `404` |
 | `POST` | `/api/requesters/{id}/regularity/exception` | Concede exceção com observação; exclusivo de `RECEPTIONIST` e somente para solicitante pendente. | `200`, `400`, `401`, `403`, `404`, `409` |

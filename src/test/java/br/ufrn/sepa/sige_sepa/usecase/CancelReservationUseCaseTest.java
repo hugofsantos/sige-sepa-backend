@@ -106,7 +106,7 @@ class CancelReservationUseCaseTest {
                 "Solicitante",
                 RequesterAffiliation.DOCENTE,
                 Account.create("requester@example.com", "password-hash", Role.REQUESTER));
-        Room room = Room.create("Sala 1", RoomCategory.ATENDIMENTO);
+        Room room = Room.create("Sala 1", RoomCategory.ADULTA);
         return Reservation.request(
                 requester,
                 RequesterAffiliation.DOCENTE,

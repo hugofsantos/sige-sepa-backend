@@ -19,7 +19,7 @@ class ReservationTest {
                 Requester.create(" Ana Silva ", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 " Cliente ",
-                Room.create("Sala 1", RoomCategory.ATENDIMENTO),
+                Room.create("Sala 1", RoomCategory.ADULTA),
                 LocalDate.of(2026, 12, 1),
                 LocalTime.of(9, 0),
                 LocalTime.of(10, 0));
@@ -34,7 +34,7 @@ class ReservationTest {
                 Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 "Cliente",
-                Room.create("Sala 1", RoomCategory.ATENDIMENTO),
+                Room.create("Sala 1", RoomCategory.ADULTA),
                 LocalDate.of(2026, 12, 1),
                 LocalTime.of(10, 0),
                 LocalTime.of(10, 0)));
@@ -81,7 +81,7 @@ class ReservationTest {
                 Requester.create("Ana Silva", RequesterAffiliation.ESTAGIARIO_4_ANO, requesterAccount()),
                 RequesterAffiliation.ESTAGIARIO_4_ANO,
                 "Cliente",
-                Room.create("Sala 1", RoomCategory.ATENDIMENTO),
+                Room.create("Sala 1", RoomCategory.ADULTA),
                 LocalDate.of(2026, 12, 1),
                 LocalTime.of(9, 0),
                 LocalTime.of(10, 0));

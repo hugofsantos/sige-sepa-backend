@@ -57,12 +57,18 @@ public class GlobalExceptionHandler {
         return errorResponse(HttpStatus.CONFLICT, exception.getMessage(), request);
     }
 
+    @ExceptionHandler(RoomNameAlreadyExistsException.class)
+    public ResponseEntity<ApiErrorResponse> handleRoomNameAlreadyExists(
+            RoomNameAlreadyExistsException exception, HttpServletRequest request) {
+        return errorResponse(HttpStatus.CONFLICT, exception.getMessage(), request);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrityViolation(
             DataIntegrityViolationException exception, HttpServletRequest request) {
         return errorResponse(
                 HttpStatus.CONFLICT,
-                "O e-mail já está cadastrado ou os dados violam uma restrição de integridade.",
+                "Os dados informados já existem ou violam uma restrição de integridade.",
                 request);
     }
 

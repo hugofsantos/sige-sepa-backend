@@ -48,6 +48,8 @@ public class SecurityConfiguration {
                         .hasAnyRole("REQUESTER", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/api/rooms/*/availability")
                         .hasAnyRole("REQUESTER", "RECEPTIONIST")
+                        .requestMatchers(HttpMethod.POST, "/api/rooms").hasRole("RECEPTIONIST")
+                        .requestMatchers(HttpMethod.GET, "/api/rooms").authenticated()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/requesters/*/regularity/regular",
