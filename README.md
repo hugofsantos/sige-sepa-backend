@@ -94,6 +94,7 @@ Os testes de integração usam Testcontainers e requerem Docker ativo. Para exec
 | `GET` | `/api/rooms` | Lista salas ordenadas por nome; acessível a qualquer usuário autenticado. | `200`, `401` |
 | `POST` | `/api/requesters/{id}/regularity/regular` | Marca solicitante como regular; exclusivo de `REGISTRAR`. | `200`, `401`, `403`, `404` |
 | `POST` | `/api/requesters/{id}/regularity/pending` | Marca solicitante como pendente; exclusivo de `REGISTRAR`. | `200`, `401`, `403`, `404` |
-| `POST` | `/api/requesters/{id}/regularity/exception` | Concede exceção com observação; exclusivo de `RECEPTIONIST` e somente para solicitante pendente. | `200`, `400`, `401`, `403`, `404`, `409` |
+| `POST` | `/api/requesters/{id}/regularity/exception` | Concede exceção com observação; permitido a `RECEPTIONIST` e `REGISTRAR`, somente para solicitante pendente. | `200`, `400`, `401`, `403`, `404`, `409` |
+| `GET` | `/api/requesters` | Lista solicitantes para `RECEPTIONIST` e `REGISTRAR`; filtros opcionais `search` (nome/e-mail), `regularityStatus` e `affiliation`. A observação da exceção é visível a ambos e sigilosa para `REQUESTER`. | `200`, `401`, `403` |
 
 As rotas protegidas exigem `Authorization: Bearer <JWT>`. Datas usam `YYYY-MM-DD`; horários nos parâmetros de disponibilidade usam `HH:mm`. Erros de validação retornam `400`, credenciais inválidas `401`, acesso negado `403`, recursos inexistentes `404` e conflitos de reserva, transição inválida ou atualização concorrente `409`.

@@ -55,7 +55,9 @@ public class SecurityConfiguration {
                                 "/api/requesters/*/regularity/regular",
                                 "/api/requesters/*/regularity/pending").hasRole("REGISTRAR")
                         .requestMatchers(HttpMethod.POST, "/api/requesters/*/regularity/exception")
-                        .hasRole("RECEPTIONIST")
+                        .hasAnyRole("RECEPTIONIST", "REGISTRAR")
+                        .requestMatchers(HttpMethod.GET, "/api/requesters")
+                        .hasAnyRole("RECEPTIONIST", "REGISTRAR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(
                         jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))

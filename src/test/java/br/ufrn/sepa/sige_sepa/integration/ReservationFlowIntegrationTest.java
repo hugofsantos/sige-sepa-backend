@@ -419,7 +419,7 @@ class ReservationFlowIntegrationTest {
     }
 
     @Test
-    void receptionistCanGrantExceptionOnlyToPendingRequesterWithValidObservation() throws Exception {
+    void receptionistAndRegistrarCanGrantExceptionOnlyToPendingRequesterWithValidObservation() throws Exception {
         mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
                         .header("Authorization", receptionistAuthorization())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -428,6 +428,22 @@ class ReservationFlowIntegrationTest {
                 .andExpect(jsonPath("$.regularityStatus").value("PENDENTE"))
                 .andExpect(jsonPath("$.regularityException").value(true))
                 .andExpect(jsonPath("$.exceptionObservation").value("Liberado para teste"));
+
+        otherRequester.markAsPending();
+        otherRequester = requesterRepository.save(otherRequester);
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", otherRequester.getId())
+                        .header("Authorization", accountAuthorization(registrarAccount))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado pelo registro\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regularityStatus").value("PENDENTE"))
+                .andExpect(jsonPath("$.regularityException").value(true))
+                .andExpect(jsonPath("$.exceptionObservation").value("Liberado pelo registro"));
+
+        org.assertj.core.api.Assertions.assertThat(
+                        requesterRepository.findById(otherRequester.getId()).orElseThrow()
+                                .getExceptionObservation())
+                .isEqualTo("Liberado pelo registro");
 
         mockMvc.perform(post("/api/requesters/{id}/regularity/exception", regularRequester.getId())
                         .header("Authorization", receptionistAuthorization())
@@ -458,12 +474,6 @@ class ReservationFlowIntegrationTest {
                         .header("Authorization", receptionistAuthorization()))
                 .andExpect(status().isForbidden());
 
-        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
-                        .header("Authorization", accountAuthorization(registrarAccount))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"observation\":\"Liberado\"}"))
-                .andExpect(status().isForbidden());
-
         mockMvc.perform(post("/api/requesters/{id}/regularity/regular", regularRequester.getId())
                         .header("Authorization", requesterAuthorization(regularRequester)))
                 .andExpect(status().isForbidden());
@@ -477,6 +487,11 @@ class ReservationFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"observation\":\"Liberado\"}"))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -557,6 +572,39 @@ class ReservationFlowIntegrationTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/api/rooms"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void requesterListIsRestrictedAndFiltersForReceptionistAndRegistrar() throws Exception {
+        pendingRequester.grantException("Observação sigilosa");
+        pendingRequester = requesterRepository.save(pendingRequester);
+
+        mockMvc.perform(get("/api/requesters")
+                        .header("Authorization", receptionistAuthorization())
+                        .param("search", "Pendente")
+                        .param("regularityStatus", "PENDENTE")
+                        .param("affiliation", "ESTAGIARIO_4_ANO"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fullName").value("Solicitante Pendente"))
+                .andExpect(jsonPath("$[0].affiliation").value("ESTAGIARIO_4_ANO"))
+                .andExpect(jsonPath("$[0].regularityStatus").value("PENDENTE"))
+                .andExpect(jsonPath("$[0].exceptionObservation").value("Observação sigilosa"));
+
+        mockMvc.perform(get("/api/requesters")
+                        .header("Authorization", accountAuthorization(registrarAccount))
+                        .param("search", "pending@example.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].email").value("pending@example.com"))
+                .andExpect(jsonPath("$[0].exceptionObservation").value("Observação sigilosa"));
+
+        mockMvc.perform(get("/api/requesters")
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/requesters"))
                 .andExpect(status().isUnauthorized());
     }
 
