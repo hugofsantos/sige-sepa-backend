@@ -21,3 +21,8 @@ security:
   jwt:
     secret: ${JWT_SECRET:local-dev-jwt-secret-change-me-32-chars-min}
     expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+
+app:
+  initial-admin:
+    email: ${INITIAL_ADMIN_EMAIL:}
+    password: ${INITIAL_ADMIN_PASSWORD:}

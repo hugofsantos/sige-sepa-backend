@@ -10,6 +10,7 @@ MVP de API REST para solicitar e gerenciar reservas de salas do Serviço de Psic
 - Reservas podem ser canceladas enquanto `PENDING` ou `APPROVED`. `REJECTED` e `CANCELED` são estados finais.
 - `Reservation` usa `@Version` para optimistic locking; uma atualização concorrente retorna `409 Conflict`.
 - A autenticação usa JWT stateless; solicitações e consultas próprias derivam o solicitante do token. A recepção tem acesso às consultas gerais e decisões.
+- O `ADMIN` inicial é criado idempotentemente quando `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD` estão configurados; `ADMIN` pode provisionar contas `RECEPTIONIST` e `REGISTRAR`.
 - `exceptionObservation` é retornada somente nas respostas destinadas à recepção; disponibilidade informa apenas os intervalos conflitantes.
 - Salas usam as categorias `INFANTIL`, `ADULTA` ou `COLETIVA`; a recepção pode cadastrar e qualquer usuário autenticado pode listar.
 - O nome da sala é único sem diferenciar maiúsculas/minúsculas e ignorando espaços no início/fim.
@@ -58,6 +59,8 @@ Variáveis presentes em `.env.example`:
 | `APP_PORT` | Porta publicada da API | `8080` |
 | `JWT_SECRET` | Segredo local de assinatura dos tokens | Exemplo de desenvolvimento; substitua em ambientes reais |
 | `JWT_EXPIRATION_SECONDS` | Validade do token em segundos | `3600` |
+| `INITIAL_ADMIN_EMAIL` | E-mail opcional da conta `ADMIN` inicial | Vazio desabilita o provisionamento |
+| `INITIAL_ADMIN_PASSWORD` | Senha da conta `ADMIN` inicial | Vazio desabilita o provisionamento; defina um valor forte e mantenha-o privado |
 
 No serviço `app` do Compose, `DB_HOST` é definido como `postgres` e `DB_PORT` como a porta interna `5432`.
 
@@ -83,6 +86,7 @@ Os testes de integração usam Testcontainers e requerem Docker ativo. Para exec
 |---|---|---|---|
 | `POST` | `/api/auth/register` | Autocadastra um solicitante. | `201`, `400`, `409` |
 | `POST` | `/api/auth/login` | Autentica e retorna JWT. | `200`, `400`, `401` |
+| `POST` | `/api/admin/accounts` | Cria conta de `RECEPTIONIST` ou `REGISTRAR`; exclusivo de `ADMIN`. | `201`, `400`, `401`, `403`, `409` |
 | `GET` | `/api/reservations` | Lista reservas com filtros opcionais `date`, `roomId` e `status`; exclusivo da recepção. | `200`, `400`, `401`, `403` |
 | `GET` | `/api/reservations/my` | Lista reservas do solicitante autenticado; filtros opcionais `date`, `roomId` e `status`. | `200`, `400`, `401`, `403` |
 | `POST` | `/api/reservations/request` | Solicita reserva; o solicitante vem do JWT. Corpo: `attendedPerson`, `roomId`, `date`, `startTime` e `endTime` opcional. | `201`, `400`, `401`, `403`, `404`, `409` |

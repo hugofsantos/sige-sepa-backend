@@ -58,6 +58,7 @@ public class SecurityConfiguration {
                         .hasAnyRole("RECEPTIONIST", "REGISTRAR")
                         .requestMatchers(HttpMethod.GET, "/api/requesters")
                         .hasAnyRole("RECEPTIONIST", "REGISTRAR")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/accounts").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(
                         jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
