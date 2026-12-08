@@ -64,6 +64,34 @@ Variáveis presentes em `.env.example`:
 
 No serviço `app` do Compose, `DB_HOST` é definido como `postgres` e `DB_PORT` como a porta interna `5432`.
 
+## Primeiro uso
+
+Para provisionar o administrador inicial, preencha `INITIAL_ADMIN_EMAIL` e `INITIAL_ADMIN_PASSWORD` no `.env` antes de iniciar a aplicação. O seed cria uma conta `ADMIN` com senha protegida por BCrypt somente quando ainda não existe uma conta com esse e-mail; reiniciar a aplicação não cria duplicatas nem altera a conta existente. Deixe ambas as variáveis vazias para desativar o seed.
+
+Faça login usando o mesmo e-mail e senha configurados. O DTO de login recebe `email` e `password`; copie o valor de `token` da resposta:
+
+```bash
+curl -X POST http://localhost:8080/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"<INITIAL_ADMIN_EMAIL>","password":"<INITIAL_ADMIN_PASSWORD>"}'
+```
+
+Use esse JWT como `Bearer` para criar contas de equipe. O DTO recebe `email`, `password` (mínimo de 8 caracteres) e `role`, que deve ser `RECEPTIONIST` ou `REGISTRAR`. Substitua `<JWT_DO_ADMIN>` e as senhas de exemplo por valores reais:
+
+```bash
+curl -X POST http://localhost:8080/api/admin/accounts \
+  -H 'Authorization: Bearer <JWT_DO_ADMIN>' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"recepcao@example.com","password":"<SENHA_FORTE>","role":"RECEPTIONIST"}'
+
+curl -X POST http://localhost:8080/api/admin/accounts \
+  -H 'Authorization: Bearer <JWT_DO_ADMIN>' \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"registro@example.com","password":"<SENHA_FORTE>","role":"REGISTRAR"}'
+```
+
+Solicitantes podem se autocadastrar sem conta `ADMIN` por `POST /api/auth/register`, informando `fullName`, `email`, `password` e `affiliation` (por exemplo, `DOCENTE`).
+
 ## Testes
 
 Testes unitários de entidades, UseCases e handler:
