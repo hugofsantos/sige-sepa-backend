@@ -48,6 +48,12 @@ public class SecurityConfiguration {
                         .hasAnyRole("REQUESTER", "RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/api/rooms/*/availability")
                         .hasAnyRole("REQUESTER", "RECEPTIONIST")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/requesters/*/regularity/regular",
+                                "/api/requesters/*/regularity/pending").hasRole("REGISTRAR")
+                        .requestMatchers(HttpMethod.POST, "/api/requesters/*/regularity/exception")
+                        .hasRole("RECEPTIONIST")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(
                         jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))

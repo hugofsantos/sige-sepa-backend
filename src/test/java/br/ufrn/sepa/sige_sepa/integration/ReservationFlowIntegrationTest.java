@@ -9,7 +9,6 @@ import br.ufrn.sepa.sige_sepa.domain.Reservation;
 import br.ufrn.sepa.sige_sepa.domain.ReservationStatus;
 import br.ufrn.sepa.sige_sepa.domain.Room;
 import br.ufrn.sepa.sige_sepa.domain.RoomCategory;
-import br.ufrn.sepa.sige_sepa.domain.Role;
 import br.ufrn.sepa.sige_sepa.repository.RequesterRepository;
 import br.ufrn.sepa.sige_sepa.repository.AccountRepository;
 import br.ufrn.sepa.sige_sepa.repository.ReservationRepository;
@@ -394,6 +393,111 @@ class ReservationFlowIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void registrarCanChangeRequesterRegularityAndChangesClearPreviousException() throws Exception {
+        pendingRequester.grantException("Exceção anterior");
+        pendingRequester = requesterRepository.save(pendingRequester);
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/pending", pendingRequester.getId())
+                        .header("Authorization", accountAuthorization(registrarAccount)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regularityStatus").value("PENDENTE"))
+                .andExpect(jsonPath("$.regularityException").value(false))
+                .andExpect(jsonPath("$.exceptionObservation").value(nullValue()));
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/regular", pendingRequester.getId())
+                        .header("Authorization", accountAuthorization(registrarAccount)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regularityStatus").value("REGULAR"))
+                .andExpect(jsonPath("$.regularityException").value(false))
+                .andExpect(jsonPath("$.exceptionObservation").value(nullValue()));
+
+        org.assertj.core.api.Assertions.assertThat(
+                        requesterRepository.findById(pendingRequester.getId()).orElseThrow()
+                                .getRegularityStatus())
+                .isEqualTo(br.ufrn.sepa.sige_sepa.domain.RegularityStatus.REGULAR);
+    }
+
+    @Test
+    void receptionistCanGrantExceptionOnlyToPendingRequesterWithValidObservation() throws Exception {
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
+                        .header("Authorization", receptionistAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado para teste\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regularityStatus").value("PENDENTE"))
+                .andExpect(jsonPath("$.regularityException").value(true))
+                .andExpect(jsonPath("$.exceptionObservation").value("Liberado para teste"));
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", regularRequester.getId())
+                        .header("Authorization", receptionistAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Não deve ser concedida\"}"))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", otherRequester.getId())
+                        .header("Authorization", receptionistAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", otherRequester.getId())
+                        .header("Authorization", receptionistAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void regularityEndpointsRejectUnauthorizedRoles() throws Exception {
+        mockMvc.perform(post("/api/requesters/{id}/regularity/regular", regularRequester.getId())
+                        .header("Authorization", receptionistAuthorization()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/pending", regularRequester.getId())
+                        .header("Authorization", receptionistAuthorization()))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
+                        .header("Authorization", accountAuthorization(registrarAccount))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/regular", regularRequester.getId())
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/pending", regularRequester.getId())
+                        .header("Authorization", requesterAuthorization(regularRequester)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", pendingRequester.getId())
+                        .header("Authorization", requesterAuthorization(regularRequester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void regularityUseCasesReturnNotFoundForUnknownRequester() throws Exception {
+        UUID missingRequesterId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/regular", missingRequesterId)
+                        .header("Authorization", accountAuthorization(registrarAccount)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/pending", missingRequesterId)
+                        .header("Authorization", accountAuthorization(registrarAccount)))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/requesters/{id}/regularity/exception", missingRequesterId)
+                        .header("Authorization", receptionistAuthorization())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"observation\":\"Liberado\"}"))
+                .andExpect(status().isNotFound());
+    }
+
     private String requestJson(Requester requester, LocalTime startTime, LocalTime endTime) throws Exception {
         return objectMapper.writeValueAsString(new RequestReservationRequest(
                 "Pessoa atendida",
@@ -435,7 +539,11 @@ class ReservationFlowIntegrationTest {
     }
 
     private String receptionistAuthorization() {
-        return "Bearer " + jwtTokenProvider.issueToken(receptionistAccount, null);
+        return accountAuthorization(receptionistAccount);
+    }
+
+    private String accountAuthorization(Account account) {
+        return "Bearer " + jwtTokenProvider.issueToken(account, null);
     }
 
     private Reservation findReservation(UUID reservationId) {
