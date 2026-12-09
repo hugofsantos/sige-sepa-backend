@@ -82,8 +82,32 @@ class AuthFlowIntegrationTest {
 
     @BeforeEach
     void clearDatabase() {
-        jdbcTemplate.execute("TRUNCATE TABLE reservations, requesters, rooms CASCADE");
+        jdbcTemplate.execute("TRUNCATE TABLE reservations, requesters CASCADE");
         jdbcTemplate.update("DELETE FROM accounts WHERE email <> ?", INITIAL_ADMIN_EMAIL);
+    }
+
+    @Test
+    void flywaySeedsTheInitialRooms() {
+        assertThat(jdbcTemplate.queryForList("SELECT name FROM rooms", String.class))
+                .containsExactlyInAnyOrder(
+                        "SALA INFANTIL 1",
+                        "SALA INFANTIL 2",
+                        "SALA ADULTA 1",
+                        "SALA ADULTA 2",
+                        "SALA ADULTA 3",
+                        "SALA ADULTA 4",
+                        "SALA ADULTA 5",
+                        "SALA ADULTA 6",
+                        "SALA ADULTA 7",
+                        "SALA ADULTA 8",
+                        "SALA ADULTA 9",
+                        "SALA COLETIVA 1",
+                        "SALA COLETIVA 2",
+                        "SALA COLETIVA 3",
+                        "SALA COLETIVA 4",
+                        "SALA COLETIVA 5");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM rooms", Integer.class))
+                .isEqualTo(16);
     }
 
     @Test
