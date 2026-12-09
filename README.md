@@ -115,7 +115,7 @@ Os testes de integração usam Testcontainers e requerem Docker ativo. Para exec
 | `POST` | `/api/auth/register` | Autocadastra um solicitante. | `201`, `400`, `409` |
 | `POST` | `/api/auth/login` | Autentica e retorna JWT. | `200`, `400`, `401` |
 | `POST` | `/api/admin/accounts` | Cria conta de `RECEPTIONIST` ou `REGISTRAR`; exclusivo de `ADMIN`. | `201`, `400`, `401`, `403`, `409` |
-| `GET` | `/api/reservations` | Lista reservas com filtros opcionais `date`, `roomId` e `status`; exclusivo da recepção. | `200`, `400`, `401`, `403` |
+| `GET` | `/api/reservations` | Lista reservas com filtros opcionais `date`, `roomId`, `status`, `requesterName` (nome parcial/case-insensitive) e `attendedPerson` (nome parcial/case-insensitive); exclusivo de `RECEPTIONIST`. | `200`, `400`, `401`, `403` |
 | `GET` | `/api/reservations/my` | Lista reservas do solicitante autenticado; filtros opcionais `date`, `roomId` e `status`. | `200`, `400`, `401`, `403` |
 | `POST` | `/api/reservations/request` | Solicita reserva; o solicitante vem do JWT. Corpo: `attendedPerson`, `roomId`, `date`, `startTime` e `endTime` opcional. | `201`, `400`, `401`, `403`, `404`, `409` |
 | `POST` | `/api/reservations/{id}/approve` | Aprova solicitação pendente; exclusivo da recepção. | `200`, `400`, `401`, `403`, `404`, `409` |

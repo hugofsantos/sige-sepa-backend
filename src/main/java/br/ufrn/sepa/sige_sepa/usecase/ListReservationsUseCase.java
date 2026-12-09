@@ -20,13 +20,27 @@ public class ListReservationsUseCase {
     }
 
     @Transactional(readOnly = true)
-    public List<Reservation> execute(LocalDate date, UUID roomId, ReservationStatus status) {
-        return reservationRepository.findAllFiltered(date, roomId, status);
+    public List<Reservation> execute(
+            LocalDate date,
+            UUID roomId,
+            ReservationStatus status,
+            String requesterName,
+            String attendedPerson) {
+        return reservationRepository.findAllFiltered(
+                date,
+                roomId,
+                status,
+                normalizeSearchText(requesterName),
+                normalizeSearchText(attendedPerson));
     }
 
     @Transactional(readOnly = true)
     public List<Reservation> executeForRequester(
             UUID requesterId, LocalDate date, UUID roomId, ReservationStatus status) {
         return reservationRepository.findAllFilteredForRequester(requesterId, date, roomId, status);
+    }
+
+    private String normalizeSearchText(String value) {
+        return value == null || value.isBlank() ? "" : value.strip();
     }
 }

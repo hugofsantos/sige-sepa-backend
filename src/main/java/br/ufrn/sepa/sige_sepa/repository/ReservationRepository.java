@@ -18,15 +18,21 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     @Query("""
             select reservation
             from Reservation reservation
-            where (:date is null or reservation.date = :date)
-              and (:roomId is null or reservation.room.id = :roomId)
-              and (:status is null or reservation.status = :status)
+            where coalesce(:date, reservation.date) = reservation.date
+              and coalesce(:roomId, reservation.room.id) = reservation.room.id
+              and coalesce(:status, reservation.status) = reservation.status
+              and (:requesterName = ''
+                   or lower(reservation.requester.fullName) like lower(concat('%', :requesterName, '%')))
+              and (:attendedPerson = ''
+                   or lower(reservation.attendedPerson) like lower(concat('%', :attendedPerson, '%')))
             order by reservation.date, reservation.startTime
             """)
     List<Reservation> findAllFiltered(
             @Param("date") LocalDate date,
             @Param("roomId") UUID roomId,
-            @Param("status") ReservationStatus status);
+            @Param("status") ReservationStatus status,
+            @Param("requesterName") String requesterName,
+            @Param("attendedPerson") String attendedPerson);
 
     @EntityGraph(attributePaths = {"requester", "room"})
     @Query("""

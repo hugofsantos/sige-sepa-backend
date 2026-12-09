@@ -37,20 +37,23 @@ class ListReservationsUseCaseTest {
     void returnsReservationsUsingOptionalFilters() {
         LocalDate date = LocalDate.of(2026, 12, 2);
         UUID roomId = UUID.randomUUID();
-        when(reservationRepository.findAllFiltered(date, roomId, ReservationStatus.PENDING))
+        when(reservationRepository.findAllFiltered(
+                date, roomId, ReservationStatus.PENDING, "Solicitante", "atendida"))
                 .thenReturn(List.of(reservation));
 
-        List<Reservation> result = useCase.execute(date, roomId, ReservationStatus.PENDING);
+        List<Reservation> result = useCase.execute(
+                date, roomId, ReservationStatus.PENDING, "  Solicitante  ", " atendida ");
 
         assertEquals(List.of(reservation), result);
-        verify(reservationRepository).findAllFiltered(date, roomId, ReservationStatus.PENDING);
+        verify(reservationRepository).findAllFiltered(
+                date, roomId, ReservationStatus.PENDING, "Solicitante", "atendida");
     }
 
     @Test
-    void allowsListingWithoutFilters() {
-        when(reservationRepository.findAllFiltered(null, null, null)).thenReturn(List.of());
+    void allowsListingWithoutFiltersAndIgnoresBlankTextFilters() {
+        when(reservationRepository.findAllFiltered(null, null, null, "", "")).thenReturn(List.of());
 
-        assertEquals(List.of(), useCase.execute(null, null, null));
-        verify(reservationRepository).findAllFiltered(null, null, null);
+        assertEquals(List.of(), useCase.execute(null, null, null, " ", "\t "));
+        verify(reservationRepository).findAllFiltered(null, null, null, "", "");
     }
 }

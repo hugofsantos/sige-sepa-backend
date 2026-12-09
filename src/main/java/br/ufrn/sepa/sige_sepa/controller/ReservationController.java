@@ -58,8 +58,11 @@ public class ReservationController {
     public ResponseEntity<List<ReservationResponse>> listReservations(
             @RequestParam(required = false) LocalDate date,
             @RequestParam(required = false) UUID roomId,
-            @RequestParam(required = false) ReservationStatus status) {
-        List<ReservationResponse> reservations = listReservationsUseCase.execute(date, roomId, status).stream()
+            @RequestParam(required = false) ReservationStatus status,
+            @RequestParam(required = false) String requesterName,
+            @RequestParam(required = false) String attendedPerson) {
+        List<ReservationResponse> reservations = listReservationsUseCase
+                .execute(date, roomId, status, requesterName, attendedPerson).stream()
                 .map(ReservationResponse::fromForReceptionist)
                 .toList();
         return ResponseEntity.ok(reservations);
